@@ -11,7 +11,11 @@
 
   // The note goes after the punctuation right behind the marked text,
   // so on a phone a full stop is not left alone under the opened note.
+  // A number inside a ==highlight== puts its note after the highlight:
+  // inside, the opened note would break the mark around it.
   function insertAfter(ref, note) {
+    var mark = ref.closest("mark");
+    if (mark) ref = mark;
     var next = ref.nextSibling;
     if (next && next.nodeType === 3) {
       var punct = next.data.match(/^[.,;:!?…)\]»”’]+/);

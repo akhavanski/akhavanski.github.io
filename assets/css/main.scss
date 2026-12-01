@@ -2232,6 +2232,18 @@ ol.sources li:target, .cite a:target {
   to { background: transparent; }
 }
 
+// ==Highlight== in a post (assets/js/highlight.js makes the <mark>): the site's yellow
+// made warmer, towards iA Writer's, with slightly rounded corners. Each line of a broken
+// highlight gets its own piece. The same style is in the iA Writer template.
+mark {
+  color: inherit;
+  background: #ffe596;
+  border-radius: 0.15em;
+  padding: 0.05em 0.1em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 // Text paragraphs fill the whole line, long words break with a hyphen.
 // Posts set their lang, so Russian breaks by Russian rules.
 article p, article li, .intro p, main .w > p, main .w > ul:not(.blog-posts) li, main .w > ol li {
