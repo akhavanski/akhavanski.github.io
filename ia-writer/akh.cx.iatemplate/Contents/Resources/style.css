@@ -131,16 +131,18 @@ blockquote.callout p { text-align: center; }
 blockquote.callout::before { content: none; }
 
 /* ==Highlight== (iA Writer makes the <mark>): as on the blog, a warm yellow fill with
-   slightly rounded corners, each line of a broken highlight its own piece. The text
-   stays dark: in night mode light letters on the yellow could not be read. */
+   slightly rounded corners, each line of a broken highlight its own piece. */
 mark {
-  color: #111;
+  color: inherit;
   background: #ffe596;
   border-radius: 0.15em;
   padding: 0.05em 0.1em;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+/* In night mode light letters on the yellow cannot be read: the text, links,
+   footnote numbers and [n] in a highlight turn dark. Code keeps its own colours. */
+html.night-mode mark, html.night-mode mark a, html.night-mode mark .cite { color: #111; }
 
 /* Footnotes: a small grey number over the line... */
 sup { font-size: 0.68em; line-height: 0; vertical-align: super; }

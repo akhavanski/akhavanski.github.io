@@ -4,8 +4,9 @@
 // not a space, the closing one after, so "a == b" stays as it is. Both of a pair are
 // children of the same element (a paragraph, a <strong>), and what lies between them,
 // bold, links and footnote numbers included, goes into the mark. Code is left alone.
-// The post layout loads this script right after the post, before its other scripts,
-// and only when the post has "==" in it. It runs once, in about a millisecond.
+// The post layout puts this script inline right after the post, before its other
+// scripts, and only when the post has "==" in it: with no request to wait for,
+// the raw == are never shown. It runs once, in a few milliseconds at most.
 (function () {
   var article = document.querySelector("article");
   if (!article || article.textContent.indexOf("==") < 0) return;

@@ -15,7 +15,8 @@ PROBE = ENV.fetch("PROBE")
 FIXTURE = "/2026-01-01-highlight-fixture.html"
 # A post without == (it must not load highlight.js).
 PLAIN = "/2026-11-27-on-the-universality-of-solutions.html"
-# The median run of highlight.js over the big synthetic article, ms (see the spec, "Скорость и память").
+# The median of 15 runs of the highlight script over the big synthetic article, ms
+# (see the spec, "Скорость и память"); WebKit's timer counts whole milliseconds.
 BUDGET_MS = 5
 
 class Fail < StandardError; end
@@ -86,8 +87,18 @@ MARKS_JS = <<~JS
       list: $$('article ul li mark').map(text),
       noteMarks: $$('.sidenote mark').map(text),
       refInMark: !!$('#noted mark .fn-ref'),
-      // A side note inside a mark breaks it around the opened note on a narrow screen.
-      notesInMarks: $$('.sidenote').filter(s => s.parentElement.closest('mark')).length,
+      // A number that ends a mark puts its note after the mark; one in the middle keeps it right after itself.
+      endNoteInMark: !!$('#noted .sidenote') && !!$('#noted .sidenote').parentElement.closest('mark'),
+      middleNoteAfterRef: (() => {
+        const ref = $('#middle .fn-ref'), next = ref && ref.nextElementSibling;
+        return !!next && next.classList.contains('sidenote');
+      })(),
+      middleLevel: (() => {
+        const ref = $('#middle .fn-ref'), note = $('#middle .sidenote');
+        return ref && note ? Math.round(note.getBoundingClientRect().top - ref.getBoundingClientRect().top) : null;
+      })(),
+      twoOrder: $$('#two .sidenote').map(s => s.id),
+      twoTops: $$('#two .sidenote').map(s => Math.round(s.getBoundingClientRect().top)),
     };
   })()
 JS
@@ -110,7 +121,28 @@ check "marks" do
   ok(r["list"] == ["item"], "list marks: #{r['list'].inspect}")
   ok(r["noteMarks"].include?("its own mark"), "side note marks: #{r['noteMarks'].inspect}")
   ok(r["refInMark"], "the footnote number in #noted is not inside the mark")
-  ok(r["notesInMarks"].zero?, "#{r['notesInMarks']} side notes stand inside a mark")
+  ok(!r["endNoteInMark"], "the note of a number that ends a mark stands inside the mark")
+  ok(r["middleNoteAfterRef"], "the note of a number in the middle of a mark is not right after the number")
+  ok(r["middleLevel"] && r["middleLevel"].abs <= 8, "the note of a number in the middle of a mark is #{r['middleLevel'].inspect} px off its line")
+  ok(r["twoOrder"] == %w[fn-note-3 fn-note-4], "two notes in one mark come as #{r['twoOrder'].inspect}")
+  ok(r["twoTops"].size == 2 && r["twoTops"][0] < r["twoTops"][1], "two notes in one mark stand at #{r['twoTops'].inspect}")
+end
+
+# On a phone every number opened at once: no empty sliver of a mark is left, and the note
+# of a number in the middle of a long mark opens under the number's line, not under the mark.
+check "phone_notes" do
+  r = probe(FIXTURE, <<~JS, 390)
+    (async () => {
+      document.querySelectorAll('.fn-ref').forEach(ref => ref.click());
+      await new Promise(done => setTimeout(done, 400));
+      const widths = [...document.querySelectorAll('article mark')].flatMap(m => [...m.getClientRects()].map(r => r.width));
+      const ref = document.querySelector('#middle .fn-ref'), note = document.querySelector('#middle .sidenote');
+      const line = parseFloat(getComputedStyle(ref.parentElement).lineHeight);
+      return { narrowest: Math.min(...widths), gap: note.getBoundingClientRect().top - ref.getBoundingClientRect().bottom, line };
+    })()
+  JS
+  ok(r["narrowest"] >= 5, "a piece of a mark is #{r['narrowest'].round(1)} px wide")
+  ok(r["gap"] <= r["line"], "the opened note is #{r['gap'].round} px under its number (a line is #{r['line'].round} px)")
 end
 
 check "style" do
@@ -131,15 +163,18 @@ check "style" do
   ok(r["color"] == r["p"], "mark text colour #{r['color']}, the paragraph's #{r['p']}")
 end
 
-check "no_script_without_marks" do
-  srcs = ->(path) { page(path).css("script[src]").map { |s| s["src"] } }
-  ok(srcs.(PLAIN).none? { |s| s.include?("highlight.js") }, "#{PLAIN} loads highlight.js")
-  fixture = srcs.(FIXTURE)
-  at = fixture.index { |s| s.include?("highlight.js") }
-  ok(at, "the fixture does not load highlight.js")
+# The script is inline right after the post (no request, so the raw == are never painted),
+# before the other scripts of the post, and only in posts with ==.
+check "inline_script" do
+  ok(page(PLAIN).at_css("script#highlight-js").nil?, "#{PLAIN} has the highlight script")
+  scripts = page(FIXTURE).css("script")
+  ok(scripts.none? { |s| s["src"].to_s.include?("highlight") }, "the fixture loads the highlight script from a file")
+  at = scripts.index { |s| s["id"] == "highlight-js" }
+  ok(at, "the fixture has no inline script#highlight-js")
+  ok(scripts[at].text.include?("createTreeWalker"), "script#highlight-js does not hold the highlight code")
   %w[notes.js toc.js].each do |other|
-    i = fixture.index { |s| s.include?(other) }
-    ok(i && at < i, "highlight.js is not before #{other}: #{fixture.inspect}")
+    i = scripts.index { |s| s["src"].to_s.include?(other) }
+    ok(i && at < i, "the highlight script is not before #{other}")
   end
 end
 
@@ -156,7 +191,7 @@ end
 # 150 of them with two highlights (one with bold inside), and 20 code blocks with ==.
 PERF_JS = <<~JS
   (async () => {
-    const src = await (await fetch('/assets/js/highlight.js')).text();
+    const src = document.getElementById('highlight-js').textContent;
     const parts = [];
     for (let i = 0; i < 1000; i++) {
       parts.push(i % 20 < 3
@@ -167,7 +202,7 @@ PERF_JS = <<~JS
     const html = '<article>' + parts.join('') + '</article>';
     const times = [];
     let marks = 0, pre = true;
-    for (let run = 0; run < 5; run++) {
+    for (let run = 0; run < 15; run++) {
       document.body.innerHTML = html;
       const t = performance.now();
       new Function(src)();
@@ -176,7 +211,7 @@ PERF_JS = <<~JS
       pre = [...document.querySelectorAll('pre')].every(p => p.textContent === 'if (a == b) { c = ==d== }');
     }
     times.sort((a, b) => a - b);
-    return { median: times[2], times, marks, pre };
+    return { median: times[7], times, marks, pre };
   })()
 JS
 

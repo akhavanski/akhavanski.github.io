@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks for ==highlight== in posts (assets/js/highlight.js, the mark style in assets/css/main.scss).
+# Checks for ==highlight== in posts (_includes/highlight.js, inline in the post layout; the mark style in assets/css/main.scss).
 # .claude/check-highlight.sh [name…]: runs all checks or the named ones, prints
 # "PASS name" or "FAIL name: reason", exits non-zero if any check failed. About a minute.
 # The environment is the same as in serve.sh; webprobe is compiled once into the cache folder.

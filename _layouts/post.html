@@ -35,10 +35,12 @@ layout: default
   <p class="post-signature">— {{ site.author | split: " " | first }}</p>
 </article>
 
-{%- comment -%} ==Highlight==: right after the post, before the other scripts, so the == show as short as possible
-  and the table of contents takes headings without them. {%- endcomment -%}
+{%- comment -%} ==Highlight== (_includes/highlight.js): inline right after the post, so the raw == are never
+  shown, and before the other scripts, so the table of contents takes headings without them. {%- endcomment -%}
 {%- if content contains "==" %}
-<script src="{{ "/assets/js/highlight.js" | relative_url }}"></script>
+<script id="highlight-js">
+{% include highlight.js %}
+</script>
 {%- endif %}
 
 <p class="post-footer">Published <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: site.theme_config.date_format }}</time>. If you don’t agree or think I made a mistake, drop me an <a href="mailto:{{ site.contact_email }}">email</a>.

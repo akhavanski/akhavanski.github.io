@@ -11,11 +11,24 @@
 
   // The note goes after the punctuation right behind the marked text,
   // so on a phone a full stop is not left alone under the opened note.
-  // A number inside a ==highlight== puts its note after the highlight:
-  // inside, the opened note would break the mark around it.
-  function insertAfter(ref, note) {
+  // A number that ends a ==highlight== (only punctuation after it) puts its note
+  // after the highlight: inside, the opened note would leave an empty sliver of
+  // the mark under it. A number in the middle keeps its note right after itself,
+  // the mark simply breaks around the opened note.
+  var TRAIL = /^[\s.,;:!?…)\]»”’]*$/;
+  function endsMark(ref) {
     var mark = ref.closest("mark");
-    if (mark) ref = mark;
+    if (!mark) return null;
+    for (var n = ref; n !== mark; n = n.parentNode) {
+      for (var s = n.nextSibling; s; s = s.nextSibling) {
+        if (s.nodeType !== 3 || !TRAIL.test(s.data)) return null;
+      }
+    }
+    return mark;
+  }
+
+  function insertAfter(ref, note) {
+    ref = endsMark(ref) || ref;
     var next = ref.nextSibling;
     if (next && next.nodeType === 3) {
       var punct = next.data.match(/^[.,;:!?…)\]»”’]+/);
