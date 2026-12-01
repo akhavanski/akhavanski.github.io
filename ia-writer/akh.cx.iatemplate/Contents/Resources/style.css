@@ -130,6 +130,18 @@ blockquote.callout {
 blockquote.callout p { text-align: center; }
 blockquote.callout::before { content: none; }
 
+/* ==Highlight== (iA Writer makes the <mark>): as on the blog, a warm yellow fill with
+   slightly rounded corners, each line of a broken highlight its own piece. The text
+   stays dark: in night mode light letters on the yellow could not be read. */
+mark {
+  color: #111;
+  background: #ffe596;
+  border-radius: 0.15em;
+  padding: 0.05em 0.1em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 /* Footnotes: a small grey number over the line... */
 sup { font-size: 0.68em; line-height: 0; vertical-align: super; }
 a.footnote { color: var(--grey); text-decoration: none; padding: 0 0.1em; }
